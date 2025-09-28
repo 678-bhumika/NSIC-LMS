@@ -17,34 +17,33 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (error) {
       console.error("Failed to parse userInfo from localStorage", error);
-      // If parsing fails, the data is corrupt. Remove it.
+      // If data is corrupt, clear it to prevent crashes
       localStorage.removeItem('userInfo');
     }
     setLoading(false);
   }, []);
 
-  // This effect runs whenever the user logs in or out
+  // This effect runs whenever the user logs in to fetch their full profile
   useEffect(() => {
-    if (userInfo) {
-      fetchUserProfile();
-    } else {
-      setUserProfile(null);
-    }
+    const fetchProfile = async () => {
+      if (userInfo) {
+        try {
+          const { data } = await getProfile();
+          setUserProfile(data);
+        } catch (error) {
+          console.error("Could not fetch user profile, token might be expired.", error);
+          logout(); // Log out if the token is invalid
+        }
+      } else {
+        setUserProfile(null);
+      }
+    };
+    fetchProfile();
   }, [userInfo]);
-
-  const fetchUserProfile = async () => {
-    try {
-      const { data } = await getProfile();
-      setUserProfile(data);
-    } catch (error) {
-      console.error("Could not fetch user profile", error);
-      // Maybe the token is expired, so log them out
-      logout();
-    }
-  };
 
   const login = async (email, password) => {
     const { data } = await loginUser({ email, password });
+    // Save token and basic info to localStorage
     localStorage.setItem('userInfo', JSON.stringify(data));
     setUserInfo(data);
     return data;
@@ -52,6 +51,7 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (name, email, password) => {
     const { data } = await registerUser({ name, email, password });
+    // Save token and basic info to localStorage
     localStorage.setItem('userInfo', JSON.stringify(data));
     setUserInfo(data);
     return data;
@@ -61,6 +61,19 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem('userInfo');
     setUserInfo(null);
     setUserProfile(null);
+  };
+
+  const fetchUserProfile = async () => {
+    // This function can be called to manually refresh the profile
+    if (userInfo) {
+      try {
+        const { data } = await getProfile();
+        setUserProfile(data);
+      } catch (error) {
+        console.error("Could not fetch user profile", error);
+        logout();
+      }
+    }
   };
 
   return (

@@ -1,23 +1,33 @@
-import Course from '../models/Course.js';
 import User from '../models/User.js';
+import Course from '../models/Course.js';
 
-// @desc    Apply to become an instructor
+// @desc    Upgrade a user to an instructor role
 // @route   POST /api/users/become-instructor
 // @access  Private
 const becomeInstructor = async (req, res) => {
-  const user = await User.findById(req.user._id);
+  try {
+    const user = await User.findById(req.user._id);
 
-  if (user) {
-    user.role = 'instructor';
-    const updatedUser = await user.save();
-    res.json({
-      _id: updatedUser._id,
-      name: updatedUser.name,
-      email: updatedUser.email,
-      role: updatedUser.role,
-    });
-  } else {
-    res.status(404).json({ message: 'User not found' });
+    if (user) {
+      if (user.role === 'instructor') {
+        return res.status(400).json({ message: 'User is already an instructor' });
+      }
+      user.role = 'instructor';
+      const updatedUser = await user.save();
+      res.json({
+        message: 'Congratulations! You are now an instructor.',
+        user: {
+          _id: updatedUser._id,
+          name: updatedUser.name,
+          email: updatedUser.email,
+          role: updatedUser.role,
+        },
+      });
+    } else {
+      res.status(404).json({ message: 'User not found' });
+    }
+  } catch (error) {
+    res.status(500).json({ message: 'Server error while updating user role.' });
   }
 };
 
@@ -31,10 +41,10 @@ const createCourse = async (req, res) => {
     title,
     description,
     duration,
-    instructor: req.user._id, // Link to the logged-in instructor
+    instructor: req.user._id,
     instructorName: req.user.name,
-    thumbnail: 'https://placehold.co/600x400/7C3AED/FFFFFF?text=New+Course', // Default thumbnail
-    lectures: [], // Start with no lectures
+    thumbnail: 'https://placehold.co/600x400/8B5CF6/FFFFFF?text=New+Course',
+    lectures: [],
   });
 
   try {
@@ -45,7 +55,7 @@ const createCourse = async (req, res) => {
   }
 };
 
-// @desc    Get courses created by an instructor
+// @desc    Get courses created by the logged-in instructor
 // @route   GET /api/instructor/courses
 // @access  Private/Instructor
 const getMyCourses = async (req, res) => {
@@ -58,3 +68,4 @@ const getMyCourses = async (req, res) => {
 };
 
 export { becomeInstructor, createCourse, getMyCourses };
+
